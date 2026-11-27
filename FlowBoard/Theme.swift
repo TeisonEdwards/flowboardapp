@@ -14,19 +14,6 @@ enum Theme {
     /// Mid grey for anything inactive / not lit yet.
     static let deactivated = Color(hex: 0x606060)
 
-    static let accent = LinearGradient(
-        colors: [secondary, primary],
-        startPoint: .leading,
-        endPoint: .trailing
-    )
-
-    /// One color per pad in the sequence level.
-    static let padColors: [Color] = [
-        .red, .orange, .yellow,
-        .green, .mint, .cyan,
-        .blue, .purple, .pink,
-    ]
-
     // MARK: - Fonts
 
     /// The wide display font used for buttons and big labels.

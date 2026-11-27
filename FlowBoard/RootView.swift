@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The top-level view. It works like a client-side router: it looks at
 /// `game.screen` and shows the matching screen, animating between them.
+/// Each screen draws its own full-screen layout (background art, HUD, etc).
 struct RootView: View {
     @Environment(GameState.self) private var game
 
@@ -9,40 +10,27 @@ struct RootView: View {
         ZStack {
             Theme.background.ignoresSafeArea()
 
-            if game.screen == .start {
+            switch game.screen {
+            case .start:
                 StartScreen()
                     .transition(.opacity)
-            } else {
-                // Levels and the finish screen share a layout: the progress graphic
-                // stays mounted at the top so it animates smoothly across levels.
-                VStack(spacing: 0) {
-                    ProgressTrack(progress: game.overallProgress)
-                        .padding(.top, 8)
-
-                    pageContent
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                .transition(.opacity)
+            case .level(let level):
+                level.view
+                    // A new `id` tells SwiftUI this is a brand-new page, so the old
+                    // level's state is thrown away and the transition plays.
+                    .id(level)
+                    .transition(.opacity)
             }
         }
         .animation(.easeInOut(duration: 0.5), value: game.screen)
-    }
-
-    @ViewBuilder
-    private var pageContent: some View {
-        switch game.screen {
-        case .level(let level):
-            level.view
-                // A new `id` tells SwiftUI this is a brand-new page, so the old
-                // level's state is thrown away and the transition plays.
-                .id(level)
-                .transition(.push(from: .trailing))
-        case .finished:
-            FinishedScreen()
-                .transition(.push(from: .trailing))
-        case .start:
-            EmptyView()
+        // Plain grey cover used by `game.cut` for hard cuts between screens.
+        .overlay {
+            if game.isBlank {
+                Theme.background.ignoresSafeArea()
+            }
         }
+        // The design art has its own readouts where the clock would be.
+        .statusBarHidden(true)
     }
 }
 

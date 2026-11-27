@@ -7,6 +7,7 @@ enum Sound: String, CaseIterable {
     case button2 = "button_2"
     case bootup = "bootup_1"
     case denied = "denied"
+    case bootClick = "bootup_background_click"
 
     /// Usage: `Sound.button1.play()`
     @MainActor
@@ -26,7 +27,7 @@ final class SoundPlayer {
     // underneath every other sound (each AVAudioPlayer mixes independently).
     private var musicIntro: AVAudioPlayer?
     private var musicLoop: AVAudioPlayer?
-    private var musicStarted = false
+    private(set) var musicStarted = false
 
     private init() {}
 
