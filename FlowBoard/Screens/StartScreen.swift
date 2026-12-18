@@ -191,9 +191,8 @@ private struct BootLog: View {
     private let fullText = """
     BOOT_SEQUENCE_BEGUN
 
-    CONNECTING TO MAINFRAME
-    NETWORK PLEASE STANDBY FOR
-    LOCAL SYNCH
+    CONNECTING TO MAINFRAME NETWORK
+    PLEASE STANDBY FOR LOCAL SYNCH
     """
 
     @State private var visibleCount = 0

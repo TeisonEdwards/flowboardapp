@@ -5,9 +5,11 @@ import AVFoundation
 enum Sound: String, CaseIterable {
     case button1 = "button_1"
     case button2 = "button_2"
+    case button3 = "button_03"
     case bootup = "bootup_1"
     case denied = "denied"
     case bootClick = "bootup_background_click"
+    case complete3Tone = "complete 3 tone louder"
 
     /// Usage: `Sound.button1.play()`
     @MainActor
@@ -31,13 +33,43 @@ final class SoundPlayer {
 
     private init() {}
 
-    func preload() {
-        guard players.isEmpty else { return }
+    private var isPreloading = false
 
+    /// Activating the audio session (which `prepareToPlay()` does implicitly) blocks,
+    /// so all the setup and file loading happens off the main thread. The players are
+    /// handed back to the main actor once they're ready.
+    func preload() {
+        guard players.isEmpty, !isPreloading else { return }
+        isPreloading = true
+
+        Task.detached(priority: .userInitiated) {
+            let loaded = Self.loadAll()
+            await MainActor.run {
+                let shared = SoundPlayer.shared
+                shared.players = loaded.players
+                shared.musicIntro = loaded.musicIntro
+                shared.musicLoop = loaded.musicLoop
+                shared.isPreloading = false
+            }
+        }
+    }
+
+    /// Bundles the loaded players so they can cross from the background task to the main actor.
+    private struct LoadedSounds: @unchecked Sendable {
+        var players: [Sound: AVAudioPlayer] = [:]
+        var musicIntro: AVAudioPlayer?
+        var musicLoop: AVAudioPlayer?
+    }
+
+    /// Runs on a background thread.
+    nonisolated private static func loadAll() -> LoadedSounds {
         // `.ambient` mixes with the user's music and respects the silent switch.
         // Change to `.playback` if sounds should play even when the phone is on silent.
-        try? AVAudioSession.sharedInstance().setCategory(.ambient)
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.ambient)
+        try? session.setActive(true)
 
+        var loaded = LoadedSounds()
         for sound in Sound.allCases {
             guard let url = Bundle.main.url(forResource: sound.rawValue, withExtension: "wav") else {
                 assertionFailure("Missing sound file: \(sound.rawValue).wav")
@@ -46,15 +78,16 @@ final class SoundPlayer {
             do {
                 let player = try AVAudioPlayer(contentsOf: url)
                 player.prepareToPlay()
-                players[sound] = player
+                loaded.players[sound] = player
             } catch {
                 assertionFailure("Couldn't load \(sound.rawValue).wav: \(error)")
             }
         }
 
-        musicIntro = Self.loadPlayer("bootup_background_start")
-        musicLoop = Self.loadPlayer("bootup_background_loop")
-        musicLoop?.numberOfLoops = -1 // -1 = repeat forever
+        loaded.musicIntro = loadPlayer("bootup_background_start")
+        loaded.musicLoop = loadPlayer("bootup_background_loop")
+        loaded.musicLoop?.numberOfLoops = -1 // -1 = repeat forever
+        return loaded
     }
 
     /// Plays the boot intro, then the background loop forever.
@@ -70,7 +103,7 @@ final class SoundPlayer {
         loop.play(atTime: now + 0.05 + intro.duration)
     }
 
-    private static func loadPlayer(_ name: String) -> AVAudioPlayer? {
+    nonisolated private static func loadPlayer(_ name: String) -> AVAudioPlayer? {
         guard let url = Bundle.main.url(forResource: name, withExtension: "wav"),
               let player = try? AVAudioPlayer(contentsOf: url) else {
             assertionFailure("Missing or unreadable sound file: \(name).wav")

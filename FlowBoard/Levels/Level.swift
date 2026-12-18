@@ -9,6 +9,7 @@ import SwiftUI
 /// The "next level" logic picks it up automatically.
 enum Level: Int, CaseIterable {
     case one
+    case two
 
     @MainActor @ViewBuilder
     var view: some View {
@@ -19,6 +20,8 @@ enum Level: Int, CaseIterable {
                                columns: 3,
                                tapsToPass: 5,
                                finalChord: [0, 1, 2])
+        case .two:
+            SliderLevelView()
         }
     }
 }

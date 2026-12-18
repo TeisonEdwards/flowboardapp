@@ -9,8 +9,7 @@ import SwiftUI
 ///
 /// Touching an inactive button does nothing.
 ///
-/// If this is the last level, "AUTHENTICATION COMPLETE" appears between the HUD
-/// and the buttons, and any tap on the screen returns to the boot screen.
+/// Shared chrome (HUD, readout, end-of-game message) comes from `LevelChrome`.
 struct TapTargetLevelView: View {
     @Environment(GameState.self) private var game
 
@@ -36,24 +35,15 @@ struct TapTargetLevelView: View {
     @State private var taps = 0
     @State private var isComplete = false
     /// The little vertical code line in the top-right corner. Changes every hit.
-    @State private var readout = "IN+ ---12-1-0"
+    @State private var readout = ReadoutLine.initial
 
     /// True while waiting for the multi-finger hold.
     private var isChordStep: Bool { activeButtons.count > 1 }
 
     var body: some View {
-        DesignCanvas {
-            Image(background)
-                .resizable()
-                .frame(width: designSize.width, height: designSize.height)
-                .accessibilityHidden(true)
-
-            LevelHUD(progress: Double(taps) / Double(tapsToPass))
-                .place(x: LevelHUD.frame.minX, y: LevelHUD.frame.minY,
-                       width: LevelHUD.frame.width, height: LevelHUD.frame.height)
-
-            ReadoutLine(text: readout)
-
+        LevelChrome(background: background,
+                    progress: Double(taps) / Double(tapsToPass),
+                    readout: readout) {
             ForEach(0..<buttonCount, id: \.self) { index in
                 let column = index % columns
                 let row = index / columns
@@ -81,45 +71,6 @@ struct TapTargetLevelView: View {
                         // lit button counts as completing the step.
                         if isActive { stepCompleted() }
                     }
-            }
-
-            // Status line at the bottom (matches where it sat in the art).
-            // Hidden once authentication is complete.
-            if !game.isGameComplete {
-                Text("AUTH IN PROGRESS...")
-                    .font(Theme.mono(12))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .place(x: 0, y: 816.7, width: designSize.width, height: 16)
-                    .accessibilityHidden(true)
-            }
-
-            if game.isGameComplete {
-                Text("AUTHENTICATION\nCOMPLETE")
-                    .font(Theme.unbounded(30, weight: .medium))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.5)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .place(x: 27, y: 226, width: 336, height: 111)
-            }
-        }
-        // Once the game is complete, a full-screen tap catcher sits on top of
-        // everything (so the grid buttons no longer respond) and restarts.
-        .overlay {
-            if game.isGameComplete {
-                Color.clear
-                    .contentShape(Rectangle())
-                    .ignoresSafeArea()
-                    .onTapGesture {
-                        Haptics.tap(.light)
-                        Task { await game.cut { game.restart() } }
-                    }
-                    .accessibilityElement()
-                    .accessibilityLabel("Authentication complete")
-                    .accessibilityHint("Tap to return to the start")
-                    .accessibilityAddTraits(.isButton)
             }
         }
         // First button is live as soon as the level appears.
@@ -151,7 +102,6 @@ struct TapTargetLevelView: View {
     private func stepCompleted() {
         guard !activeButtons.isEmpty, !isComplete else { return }
 
-        Sound.button2.play()
         Haptics.tap(.light)
         readout = ReadoutLine.random()
         let previous = activeButtons
@@ -161,6 +111,8 @@ struct TapTargetLevelView: View {
 
         if taps >= tapsToPass {
             isComplete = true
+            // The completion chime replaces the normal tap sound on the final step.
+            Sound.complete3Tone.play()
             Haptics.success()
             if game.isOnLastLevel {
                 // Show the completion message right away.
@@ -173,6 +125,7 @@ struct TapTargetLevelView: View {
                 }
             }
         } else {
+            Sound.button2.play()
             // The next button(s) are live immediately.
             activateNextStep(after: previous)
         }
@@ -187,40 +140,6 @@ struct TapTargetLevelView: View {
             let choices = (0..<buttonCount).filter { !(previous ?? []).contains($0) }
             activeButtons = choices.randomElement().map { [$0] } ?? []
         }
-    }
-}
-
-/// A short line of mono text running bottom-to-top in the top-right corner,
-/// like a terminal readout. It always starts at the same bottom point.
-private struct ReadoutLine: View {
-    let text: String
-
-    /// Room for about 13 characters (the rotated line runs from y 102 up to y 2).
-    private let length: CGFloat = 100
-
-    var body: some View {
-        Text(text)
-            .font(Theme.mono(12))
-            .foregroundStyle(.white)
-            .lineLimit(1)
-            .fixedSize()
-            // Pin the start of the text to the leading edge, then rotate so
-            // "leading" becomes the bottom.
-            .frame(width: length, height: 14, alignment: .leading)
-            .rotationEffect(.degrees(-90))
-            .position(x: 362.8, y: 102 - length / 2)
-            .accessibilityHidden(true)
-    }
-
-    /// Something like "QX+ -4-07-31" — a tag, then digits and dashes.
-    static func random() -> String {
-        let letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-        let tag = String((0..<Int.random(in: 2...3)).map { _ in letters.randomElement()! })
-        let sign = ["+", "-", ""].randomElement()!
-        let body = String((0..<Int.random(in: 6...9)).map { _ in
-            Array("0123456789--").randomElement()!
-        })
-        return "\(tag)\(sign) \(body)"
     }
 }
 

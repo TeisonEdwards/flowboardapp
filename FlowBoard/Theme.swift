@@ -13,6 +13,10 @@ enum Theme {
     static let background = Color(hex: 0x383838)
     /// Mid grey for anything inactive / not lit yet.
     static let deactivated = Color(hex: 0x606060)
+    /// Dark grey fill for controls that aren't live yet (buttons, slider knobs).
+    static let controlOff = Color(hex: 0x4C4C4C)
+    /// Near-white fill for "done" — used buttons and the slider trail.
+    static let controlDone = Color(hex: 0xD9D9D9)
 
     // MARK: - Fonts
 

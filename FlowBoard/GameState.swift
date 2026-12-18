@@ -60,8 +60,13 @@ final class GameState {
     func completeLevel() {
         guard case .level(let current) = screen else { return }
         if let next = Level(rawValue: current.rawValue + 1) {
-            levelProgress = 0
-            screen = .level(next)
+            // Hard cut straight to the next level (no fade).
+            var noAnimation = Transaction()
+            noAnimation.disablesAnimations = true
+            withTransaction(noAnimation) {
+                levelProgress = 0
+                screen = .level(next)
+            }
         } else {
             isGameComplete = true
         }
