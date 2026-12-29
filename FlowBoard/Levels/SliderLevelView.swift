@@ -82,6 +82,11 @@ struct SliderLevelView: View {
             }
             .place(x: 186, y: 476, width: 186, height: 152)
         }
+        // The final button finishes the level with a success buzz. Warm up the
+        // Taptic Engine the moment it lights up so that buzz has no lag.
+        .onChange(of: secondLive) { _, live in
+            if live { Haptics.prepareNotification() }
+        }
     }
 
     private func stepCompleted() {
@@ -129,7 +134,14 @@ private struct PanelButton: View {
             // repeated onChanged calls while the finger stays down do nothing.
             .gesture(
                 DragGesture(minimumDistance: 0)
-                    .onChanged { _ in if firesOnTouchDown, isEnabled { action() } }
+                    .onChanged { _ in
+                        if firesOnTouchDown, isEnabled {
+                            action()
+                        } else if isEnabled {
+                            // Finger is down; the buzz on lift will follow shortly.
+                            Haptics.prepareNotification()
+                        }
+                    }
                     .onEnded { _ in if !firesOnTouchDown, isEnabled { action() } }
             )
             .accessibilityElement()

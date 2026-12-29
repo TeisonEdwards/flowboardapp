@@ -1,4 +1,5 @@
 import AVFoundation
+import UIKit
 
 /// Every sound in the app. The raw value is the file name (without `.wav`)
 /// in `Resources/Sounds`. To add a sound: drop the file in that folder and add a case.
@@ -31,7 +32,31 @@ final class SoundPlayer {
     private var musicLoop: AVAudioPlayer?
     private(set) var musicStarted = false
 
-    private init() {}
+    private init() {
+        // iOS can deactivate the audio session while the app is in the background
+        // or after an interruption (a phone call, Siri, an alarm). If it's inactive,
+        // the next `play()` re-activates it synchronously on the main thread, which
+        // freezes the UI for a moment and logs the "UI unresponsiveness" warning.
+        // Re-activate it ourselves, off the main thread, as soon as we're back.
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIApplication.didBecomeActiveNotification,
+                           object: nil, queue: nil) { _ in
+            Self.activateSessionInBackground()
+        }
+        center.addObserver(forName: AVAudioSession.interruptionNotification,
+                           object: nil, queue: nil) { note in
+            let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            if raw == AVAudioSession.InterruptionType.ended.rawValue {
+                Self.activateSessionInBackground()
+            }
+        }
+    }
+
+    nonisolated private static func activateSessionInBackground() {
+        Task.detached(priority: .userInitiated) {
+            try? AVAudioSession.sharedInstance().setActive(true)
+        }
+    }
 
     private var isPreloading = false
 
